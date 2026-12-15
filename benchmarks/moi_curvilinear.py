@@ -49,6 +49,15 @@ class MOICurvilinear:
         "npart",
     ]
 
+    # pset_execute_3d ran for over 30 minutes (ASV's default timeout) on a GitHub
+    # runner. Allow 2 hours, and run each benchmark once, so that a full run still
+    # fits within the 6-hour limit of a GitHub-hosted job.
+    timeout = 7200
+    number = 1
+    repeat = 1
+    rounds = 1
+    warmup_time = 0
+
     def time_load_data_3d(self, chunk, npart):
         """Benchmark that times loading the 'U' and 'V' data arrays only for 3-D"""
 
