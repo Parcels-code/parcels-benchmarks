@@ -1,0 +1,111 @@
+name: Benchmarks
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      parcels_repo:
+        description: "Parcels repository to benchmark (owner/name), e.g. a fork"
+        default: "Parcels-code/Parcels"
+        type: string
+      parcels_ref:
+        description: "Branch, tag or commit of that repository"
+        default: "main"
+        type: string
+      bench:
+        description: "ASV benchmark selection regex (passed to --bench)"
+        default: "^copernicusstreaming"
+        type: string
+  push:
+    branches: 
+      - feature/automate-benchmark-runs
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Scheduled runs have no inputs, so fall back to the same defaults as above.
+  PARCELS_REPO: ${{ inputs.parcels_repo || 'Parcels-code/Parcels' }}
+  PARCELS_REF: ${{ inputs.parcels_ref || 'main' }}
+  BENCH: ${{ inputs.bench || '^copernicusstreaming' }}
+  # Pin the runner image and use it as the ASV machine name, so results from
+  # different weeks are grouped together and comparable.
+  ASV_MACHINE: gha-ubuntu-24.04
+  PARCELS_BENCHMARKS_DATA_FOLDER: ${{ github.workspace }}/data
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # Point the Parcels submodule at the code under test. This must happen
+      # before setup-pixi, because pixi builds parcels from ./Parcels on install.
+      - name: Check out Parcels under test
+        run: |
+          git -C Parcels fetch --no-tags --depth=1 "https://github.com/${PARCELS_REPO}.git" "${PARCELS_REF}"
+          git -C Parcels checkout --detach FETCH_HEAD
+          sha=$(git -C Parcels rev-parse HEAD)
+          echo "PARCELS_SHA=${sha}" >> "$GITHUB_ENV"
+          echo "Benchmarking ${PARCELS_REPO}@${PARCELS_REF} (${sha})" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          # The lockfile records parcels' dependencies for the pinned submodule
+          # commit; a different Parcels commit may need a re-solve.
+          locked: false
+          cache: true
+
+      # Benchmark discovery imports benchmarks/catalogs.py, which opens the intake
+      # catalogs at import time. The SurfDrive datasets (~50 GB) don't fit on a
+      # hosted runner, so provide only the catalog files: discovery then succeeds,
+      # and benchmarks needing that data must be excluded via the `bench` regex.
+      - name: Stub data catalogs
+        run: |
+          for c in parcels-examples parcels-benchmarks; do
+            mkdir -p "data/surf-data/$c"
+            cp "catalogs/$c/catalog.yml" "data/surf-data/$c/catalog.yml"
+          done
+
+      - name: Configure ASV machine
+        run: pixi run asv machine --yes --machine "$ASV_MACHINE"
+
+      # --set-commit-hash is required: with --python=same, ASV only writes a
+      # results file when it is told which commit it is benchmarking.
+      - name: Run benchmarks
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: |
+          pixi run asv run \
+            --python=same \
+            --machine "$ASV_MACHINE" \
+            --set-commit-hash "$PARCELS_SHA" \
+            --bench "$BENCH" \
+            --show-stderr
+
+      - name: Summarise results
+        if: always()
+        run: |
+          {
+            echo '```'
+            pixi run asv show --machine "$ASV_MACHINE" "${PARCELS_SHA:0:8}" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: asv-results-${{ env.ASV_MACHINE }}-${{ github.run_id }}
+          path: |
+            results/${{ env.ASV_MACHINE }}/
+            results/benchmarks.json
+          if-no-files-found: warn
