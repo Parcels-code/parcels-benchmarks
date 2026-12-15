@@ -1,0 +1,129 @@
+name: Benchmarks
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      parcels_repo:
+        description: "Parcels repository to benchmark (owner/name), e.g. a fork"
+        default: "Parcels-code/Parcels"
+        type: string
+      parcels_ref:
+        description: "Branch, tag or commit of that repository"
+        default: "main"
+        type: string
+      bench:
+        description: "ASV benchmark selection regex (passed to --bench); '.' runs all"
+        default: "."
+        type: string
+  push:
+    branches:
+      - feature/automate-benchmark-runs
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Scheduled runs have no inputs, so fall back to the same defaults as above.
+  PARCELS_REPO: ${{ inputs.parcels_repo || 'Parcels-code/Parcels' }}
+  PARCELS_REF: ${{ inputs.parcels_ref || 'main' }}
+  BENCH: ${{ inputs.bench || '.' }}
+  # Pin the runner image and use it as the ASV machine name, so results from
+  # different weeks are grouped together and comparable.
+  ASV_MACHINE: gha-ubuntu-24.04
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360 # the maximum for GitHub-hosted runners
+    steps:
+      # The benchmark data needs ~31 GB, peaking at ~44 GB while the MOi zip is
+      # extracted. The root disk is too small for that, but Azure-hosted runners
+      # usually have a large scratch disk at /mnt.
+      - name: Pick a disk for the benchmark data
+        run: |
+          need_gb=45
+          free_gb() { df --output=avail -BG "$1" 2>/dev/null | tail -1 | tr -dc 0-9; }
+          df -h / /mnt 2>/dev/null || true
+          if [ -d /mnt ] && [ "$(free_gb /mnt)" -ge "$need_gb" ]; then
+            dir=/mnt/benchmark-data
+            sudo mkdir -p "$dir"
+            sudo chown "$(id -u):$(id -g)" "$dir"
+          else
+            echo "No scratch disk with ${need_gb} GB free; freeing space on the root disk instead"
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            dir="$GITHUB_WORKSPACE/data"
+            mkdir -p "$dir"
+            free=$(free_gb "$dir")
+            if [ "${free:-0}" -lt "$need_gb" ]; then
+              echo "::error::Only ${free:-0} GB free for the benchmark data, need ${need_gb} GB"
+              exit 1
+            fi
+          fi
+          df -h "$dir"
+          echo "PARCELS_BENCHMARKS_DATA_FOLDER=$dir" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # Point the Parcels submodule at the code under test. This must happen
+      # before setup-pixi, because pixi builds parcels from ./Parcels on install.
+      - name: Check out Parcels under test
+        run: |
+          git -C Parcels fetch --no-tags --depth=1 "https://github.com/${PARCELS_REPO}.git" "${PARCELS_REF}"
+          git -C Parcels checkout --detach FETCH_HEAD
+          sha=$(git -C Parcels rev-parse HEAD)
+          echo "PARCELS_SHA=${sha}" >> "$GITHUB_ENV"
+          echo "Benchmarking ${PARCELS_REPO}@${PARCELS_REF} (${sha})" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          # The lockfile records parcels' dependencies for the pinned submodule
+          # commit; a different Parcels commit may need a re-solve.
+          locked: false
+          cache: true
+
+      # Only the datasets benchmarks/ uses, not the whole ~43 GB SurfDrive share.
+      - name: Download benchmark data
+        run: pixi run setup-data-minimal
+
+      - name: Configure ASV machine
+        run: pixi run asv machine --yes --machine "$ASV_MACHINE"
+
+      # --set-commit-hash is required: with --python=same, ASV only writes a
+      # results file when it is told which commit it is benchmarking.
+      - name: Run benchmarks
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: |
+          pixi run asv run \
+            --python=same \
+            --machine "$ASV_MACHINE" \
+            --set-commit-hash "$PARCELS_SHA" \
+            --bench "$BENCH" \
+            --show-stderr
+
+      - name: Summarise results
+        if: always()
+        run: |
+          {
+            echo '```'
+            pixi run asv show --machine "$ASV_MACHINE" "${PARCELS_SHA:0:8}" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: asv-results-${{ env.ASV_MACHINE }}-${{ github.run_id }}
+          path: |
+            results/${{ env.ASV_MACHINE }}/
+            results/benchmarks.json
+          if-no-files-found: warn

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 from benchmarks import PARCELS_BENCHMARKS_DATA_FOLDER
 
@@ -21,11 +22,18 @@ def extract_zip_url(catalog_path: Path) -> str:
     return url
 
 
-def download_file(url: str, dest_dir: Path) -> Path:
-    dest = dest_dir / "data.zip"
+def download_file(url: str, dest_dir: Path, filename: str = "data.zip") -> Path:
+    dest = dest_dir / filename
     print(f"Downloading {url} -> {dest}")
-    subprocess.run(["curl", "-L", "-o", str(dest), url], check=True)
+    subprocess.run(["curl", "-fL", "-o", str(dest), url], check=True)
     return dest
+
+
+def file_url(share_url: str, name: str) -> str:
+    """URL of one top-level file in the share: the share URL ends in `files=`."""
+    if not share_url.endswith("files="):
+        raise ValueError(f"Can't select files from zip_url {share_url!r}")
+    return share_url + quote(name)
 
 
 def unzip_recursive(directory: Path) -> None:
@@ -61,6 +69,20 @@ def main() -> None:
         type=str,
         help="Subdirectory in PARCELS_BENCHMARKS_DATA_FOLDER to extract into",
     )
+    parser.add_argument(
+        "--files",
+        nargs="+",
+        metavar="NAME",
+        help="Download only these top-level files of the share instead of all of it",
+    )
+    parser.add_argument(
+        "--into",
+        default="data",
+        help=(
+            "With --files: where to put them, relative to output_dir. Use the folder they"
+            " sit in when the whole share is downloaded, so the catalog paths still match."
+        ),
+    )
     args = parser.parse_args()
     output_dir = PARCELS_BENCHMARKS_DATA_FOLDER / args.output_dir
     catalog_path = output_dir / args.catalog.name
@@ -78,7 +100,15 @@ def main() -> None:
     print(f"Copied catalogue across to {catalog_path}")
 
     url = extract_zip_url(args.catalog)
-    download_file(url, output_dir)
+    if args.files:
+        dest_dir = output_dir / args.into
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for name in args.files:
+            # extract each file before downloading the next, to limit peak disk use
+            download_file(file_url(url, name), dest_dir, filename=name)
+            unzip_recursive(output_dir)
+    else:
+        download_file(url, output_dir)
     unzip_recursive(output_dir)
 
     print("Done.")

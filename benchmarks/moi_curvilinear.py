@@ -49,21 +49,32 @@ class MOICurvilinear:
         "npart",
     ]
 
+    # pset_execute_3d ran for over 30 minutes (ASV's default timeout) on a GitHub
+    # runner. Allow 2 hours, and run each benchmark once, so that a full run still
+    # fits within the 6-hour limit of a GitHub-hosted job.
+    timeout = 7200
+    number = 1
+    repeat = 1
+    rounds = 1
+    warmup_time = 0
+
     def time_load_data_3d(self, chunk, npart):
         """Benchmark that times loading the 'U' and 'V' data arrays only for 3-D"""
 
         # To have a reasonable runtime, we only consider the time it takes to load two time levels
         # and two depth levels (at most)
         ds = _load_ds(chunk)
-        for j in range(min(ds.coords["depth_center"].size, 2)):
-            for i in range(min(ds.coords["time"].size, 2)):
-                _u = ds["U"].isel(depth_center=j, time=i).compute()
-                _v = ds["V"].isel(depth_center=j, time=i).compute()
+        # Parcels#3099 renamed the vertical dimension from "depth_center" to "ZC"
+        zdim = "ZC" if "ZC" in ds.dims else "depth_center"
+        for j in range(min(ds.sizes[zdim], 2)):
+            for i in range(min(ds.sizes["time"], 2)):
+                _u = ds["U"].isel({zdim: j, "time": i}).compute()
+                _v = ds["V"].isel({zdim: j, "time": i}).compute()
 
     def pset_execute_3d(self, chunk, npart):
         ds = _load_ds(chunk)
         fieldset = parcels.FieldSet.from_sgrid_conventions(ds)
-        fieldset = fieldset.to_windowed_arrays()
+        fieldset = fieldset.to_chunk_cached_arrays()
         pclass = parcels.Particle
 
         lon = np.linspace(-10, 10, npart)

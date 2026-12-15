@@ -44,6 +44,15 @@ setup-data = { depends-on = [
   ] },
 ], description = "Setup all data to be used in the benchmarks." }
 
+# Only the parts of the parcels-benchmarks share that benchmarks/ uses (~16 GB of
+# zips, ~31 GB unzipped, instead of ~43 GB / ~50 GB). Keep in step with benchmarks/.
+setup-data-minimal = { cmd = "python scripts/download-catalog.py catalogs/parcels-benchmarks/catalog.yml surf-data/parcels-benchmarks --into data/Parcelsv4_Benchmarking_data --files Parcels_Benchmarks_FESOM-baroclinic-gyre.zip Parcels_Benchmarks_MOi_data.zip", depends-on = [
+  { task = "download-catalog", args = [
+    { catalog_file = "catalogs/parcels-examples/catalog.yml" },
+    { output_dir = "surf-data/parcels-examples" },
+  ] },
+], description = "Setup only the data that the benchmarks currently use (for CI)." }
+
 _fetch_latest_parcels = { cmd = "git submodule update --recursive --remote" }
 
 [tasks.test-open-catalogs]

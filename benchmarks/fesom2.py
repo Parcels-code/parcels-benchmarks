@@ -46,7 +46,7 @@ class FESOM2:
         ds = _load_ds()
         ds = convert.fesom_to_ugrid(ds)
         fieldset = FieldSet.from_ugrid_conventions(ds)
-        fieldset = fieldset.to_windowed_arrays()
+        fieldset = fieldset.to_chunk_cached_arrays()
 
         lon = np.linspace(2.0, 15.0, npart)
         lat = np.linspace(32.0, 19.0, npart)
