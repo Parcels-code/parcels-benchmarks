@@ -30,8 +30,8 @@ permissions:
 
 env:
   # Scheduled runs have no inputs, so fall back to the same defaults as above.
-  PARCELS_REPO: ${{ inputs.parcels_repo || 'Droxx/Parcels' }}
-  PARCELS_REF: ${{ inputs.parcels_ref || 'streaming-performance' }}
+  PARCELS_REPO: ${{ inputs.parcels_repo || 'Parcels-code/Parcels' }}
+  PARCELS_REF: ${{ inputs.parcels_ref || 'main' }}
   BENCH: ${{ inputs.bench || '.' }}
   # Pin the runner image and use it as the ASV machine name, so results from
   # different weeks are grouped together and comparable.
