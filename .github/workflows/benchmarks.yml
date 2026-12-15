@@ -14,11 +14,11 @@ on:
         default: "main"
         type: string
       bench:
-        description: "ASV benchmark selection regex (passed to --bench)"
-        default: "^copernicusstreaming"
+        description: "ASV benchmark selection regex (passed to --bench); '.' runs all"
+        default: "."
         type: string
   push:
-    branches: 
+    branches:
       - feature/automate-benchmark-runs
 
 concurrency:
@@ -32,17 +32,42 @@ env:
   # Scheduled runs have no inputs, so fall back to the same defaults as above.
   PARCELS_REPO: ${{ inputs.parcels_repo || 'Parcels-code/Parcels' }}
   PARCELS_REF: ${{ inputs.parcels_ref || 'main' }}
-  BENCH: ${{ inputs.bench || '^copernicusstreaming' }}
+  BENCH: ${{ inputs.bench || '.' }}
   # Pin the runner image and use it as the ASV machine name, so results from
   # different weeks are grouped together and comparable.
   ASV_MACHINE: gha-ubuntu-24.04
-  PARCELS_BENCHMARKS_DATA_FOLDER: ${{ github.workspace }}/data
 
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360 # the maximum for GitHub-hosted runners
     steps:
+      # The benchmark data needs ~31 GB, peaking at ~44 GB while the MOi zip is
+      # extracted. The root disk is too small for that, but Azure-hosted runners
+      # usually have a large scratch disk at /mnt.
+      - name: Pick a disk for the benchmark data
+        run: |
+          need_gb=45
+          free_gb() { df --output=avail -BG "$1" 2>/dev/null | tail -1 | tr -dc 0-9; }
+          df -h / /mnt 2>/dev/null || true
+          if [ -d /mnt ] && [ "$(free_gb /mnt)" -ge "$need_gb" ]; then
+            dir=/mnt/benchmark-data
+            sudo mkdir -p "$dir"
+            sudo chown "$(id -u):$(id -g)" "$dir"
+          else
+            echo "No scratch disk with ${need_gb} GB free; freeing space on the root disk instead"
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            dir="$GITHUB_WORKSPACE/data"
+            mkdir -p "$dir"
+            free=$(free_gb "$dir")
+            if [ "${free:-0}" -lt "$need_gb" ]; then
+              echo "::error::Only ${free:-0} GB free for the benchmark data, need ${need_gb} GB"
+              exit 1
+            fi
+          fi
+          df -h "$dir"
+          echo "PARCELS_BENCHMARKS_DATA_FOLDER=$dir" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           submodules: true
@@ -64,16 +89,9 @@ jobs:
           locked: false
           cache: true
 
-      # Benchmark discovery imports benchmarks/catalogs.py, which opens the intake
-      # catalogs at import time. The SurfDrive datasets (~50 GB) don't fit on a
-      # hosted runner, so provide only the catalog files: discovery then succeeds,
-      # and benchmarks needing that data must be excluded via the `bench` regex.
-      - name: Stub data catalogs
-        run: |
-          for c in parcels-examples parcels-benchmarks; do
-            mkdir -p "data/surf-data/$c"
-            cp "catalogs/$c/catalog.yml" "data/surf-data/$c/catalog.yml"
-          done
+      # Only the datasets benchmarks/ uses, not the whole ~43 GB SurfDrive share.
+      - name: Download benchmark data
+        run: pixi run setup-data-minimal
 
       - name: Configure ASV machine
         run: pixi run asv machine --yes --machine "$ASV_MACHINE"
