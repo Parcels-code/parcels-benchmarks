@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parcels benchmarks</title>
+    <link rel="icon" href="data:," />
+    <style>
+      .viz-root {
+        color-scheme: light;
+        --page: #f9f9f9;
+        --surface-1: #ffffff;
+        --text-primary: #191919;
+        --text-secondary: #666666;
+        --grid: #e7e7e7;
+        --axis: #c2c2c2;
+        --border: rgba(11, 11, 11, 0.1);
+        --series-1: #257de0;
+        --series-1-wash: rgba(37, 125, 224, 0.1);
+        --link: #1b64be;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:where(:not([data-theme="light"])) .viz-root {
+          color-scheme: dark;
+          --page: #0b0b0b;
+          --surface-1: #191919;
+          --text-primary: #efefef;
+          --text-secondary: #9c9c9c;
+          --grid: #303030;
+          --axis: #474747;
+          --border: rgba(255, 255, 255, 0.1);
+          --series-1: #338ced;
+          --series-1-wash: rgba(51, 140, 237, 0.1);
+          --link: #84b9f3;
+        }
+      }
+      :root[data-theme="dark"] .viz-root {
+        color-scheme: dark;
+        --page: #0b0b0b;
+        --surface-1: #191919;
+        --text-primary: #efefef;
+        --text-secondary: #9c9c9c;
+        --grid: #303030;
+        --axis: #474747;
+        --border: rgba(255, 255, 255, 0.1);
+        --series-1: #338ced;
+        --series-1-wash: rgba(51, 140, 237, 0.1);
+        --link: #84b9f3;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      .viz-root {
+        min-height: 100vh;
+        background: var(--page);
+        color: var(--text-primary);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+        padding: 32px clamp(16px, 4vw, 48px) 64px;
+      }
+      a {
+        color: var(--link);
+      }
+      h1 {
+        font-size: 24px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 17px;
+        font-weight: 600;
+        margin: 36px 0 12px;
+      }
+      .lede {
+        color: var(--text-secondary);
+        margin: 0 0 20px;
+        max-width: 72ch;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .filters label {
+        color: var(--text-secondary);
+      }
+      select {
+        font: inherit;
+        color: var(--text-primary);
+        background: var(--surface-1);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-left: 6px;
+      }
+      .status {
+        color: var(--text-secondary);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--surface-1);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px 16px 12px;
+        min-width: 0;
+      }
+      .card h3 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .card .sub {
+        color: var(--text-secondary);
+        font-size: 12px;
+        margin: 2px 0 8px;
+      }
+      .chart {
+        position: relative;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      .chart svg:focus {
+        outline: none;
+      }
+      .chart svg:focus-visible {
+        outline: 2px solid var(--series-1);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .tick {
+        fill: var(--text-secondary);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .end-label {
+        fill: var(--text-primary);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .ref-label {
+        fill: var(--text-secondary);
+        font-size: 11px;
+      }
+      .tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: var(--surface-1);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+        padding: 8px 10px;
+        font-size: 12px;
+        white-space: nowrap;
+        z-index: 2;
+      }
+      .tooltip .value {
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .tooltip .key {
+        display: inline-block;
+        width: 12px;
+        height: 2px;
+        background: var(--series-1);
+        border-radius: 1px;
+      }
+      .tooltip .meta {
+        color: var(--text-secondary);
+      }
+      details {
+        margin-top: 8px;
+        color: var(--text-secondary);
+        font-size: 12px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 6px;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 3px 8px 3px 0;
+        border-bottom: 1px solid var(--grid);
+        color: var(--text-primary);
+      }
+      th {
+        color: var(--text-secondary);
+        font-weight: 500;
+      }
+      td.num {
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="viz-root">
+      <h1>Parcels benchmarks</h1>
+      <p class="lede">
+        Results of the
+        <a href="https://github.com/Parcels-code/parcels-benchmarks"
+          >parcels-benchmarks</a
+        >
+        suite, run against Parcels <code>main</code> on a GitHub-hosted runner.
+        Each point is one run. Y-axes start at zero. A dashed line marks a run
+        where the benchmark's own code changed, so the points either side of it
+        are not comparable.
+      </p>
+      <div class="filters">
+        <label
+          >Show the last
+          <select id="limit">
+            <option value="10" selected>10 runs</option>
+            <option value="25">25 runs</option>
+            <option value="50">50 runs</option>
+            <option value="0">all runs</option>
+          </select>
+        </label>
+        <span class="status" id="status">Loading results…</span>
+      </div>
+      <div id="content"></div>
+    </div>
+
+    <script>
+      "use strict";
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const GROUP_TITLES = {
+        copernicusstreaming: "Copernicus Marine streaming",
+        fesom2: "FESOM2 (unstructured grid)",
+        moi_curvilinear: "MOi (curvilinear grid)",
+      };
+      const PARCELS_REPO_URL = "https://github.com/Parcels-code/Parcels";
+
+      let history = null;
+
+      function el(tag, attrs = {}, text) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function svgEl(tag, attrs = {}, text) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      // Pick one display unit per chart from its largest value.
+      function unitScale(unit, max) {
+        if (unit === "seconds") {
+          if (max >= 120) return { div: 60, suffix: "min" };
+          if (max >= 1) return { div: 1, suffix: "s" };
+          return { div: 1e-3, suffix: "ms" };
+        }
+        if (unit === "bytes") {
+          if (max >= 1e9) return { div: 1e9, suffix: "GB" };
+          return { div: 1e6, suffix: "MB" };
+        }
+        return { div: 1, suffix: unit || "" };
+      }
+
+      function fmt(v, scale) {
+        if (v === null || v === undefined) return "no result";
+        const x = v / scale.div;
+        const digits = x >= 100 ? 0 : x >= 10 ? 1 : 2;
+        return `${x.toLocaleString("en", { maximumFractionDigits: digits })} ${scale.suffix}`;
+      }
+
+      // Round tick step (1, 2 or 5 x 10^k) giving 3-5 intervals from zero to max.
+      function niceTicks(max) {
+        if (!(max > 0)) return { step: 1, top: 1 };
+        const raw = max / 4;
+        const exp = Math.pow(10, Math.floor(Math.log10(raw)));
+        const step = [1, 2, 5, 10].map((m) => m * exp).find((st) => st >= raw);
+        return { step, top: Math.ceil(max / step - 1e-9) * step };
+      }
+
+      function fmtDate(iso, withTime = true) {
+        const d = new Date(iso);
+        const opts = withTime
+          ? {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }
+          : { day: "numeric", month: "short" };
+        return d.toLocaleString("en-GB", opts);
+      }
+
+      function benchmarkTitle(meta) {
+        const method = meta.name.split(".").slice(-1)[0];
+        return meta.params ? `${method} (${meta.params})` : method;
+      }
+
+      function render() {
+        const content = document.getElementById("content");
+        const status = document.getElementById("status");
+        content.replaceChildren();
+        const limit = Number(document.getElementById("limit").value);
+        const runs = limit ? history.runs.slice(-limit) : history.runs.slice();
+        if (!runs.length) {
+          status.textContent = "No runs yet.";
+          return;
+        }
+        const last = runs[runs.length - 1];
+        status.textContent =
+          `${runs.length} of ${history.runs.length} runs shown · latest ${fmtDate(last.date)}` +
+          ` · Parcels ${last.parcels_sha.slice(0, 8)}`;
+
+        // Benchmarks with at least one result in the runs shown, grouped by module.
+        const groups = new Map();
+        for (const [key, meta] of Object.entries(history.benchmarks)) {
+          if (
+            !runs.some((r) => r.results[key] && r.results[key].value !== null)
+          )
+            continue;
+          const module = meta.name.split(".")[0];
+          if (!groups.has(module)) groups.set(module, []);
+          groups.get(module).push(key);
+        }
+        for (const [module, keys] of [...groups].sort()) {
+          content.append(el("h2", {}, GROUP_TITLES[module] || module));
+          const grid = el("div", { class: "grid" });
+          content.append(grid);
+          for (const key of keys) {
+            const c = card(key, history.benchmarks[key], runs);
+            grid.append(c.node);
+            c.draw();
+          }
+        }
+      }
+
+      function card(key, meta, runs) {
+        const points = runs.map((run, i) => {
+          const r = run.results[key];
+          return { i, run, value: r ? r.value : null, code: r ? r.code : null };
+        });
+        const values = points.map((p) => p.value).filter((v) => v !== null);
+        const scale = unitScale(meta.unit, Math.max(...values));
+        const latest = [...points].reverse().find((p) => p.value !== null);
+
+        // Spread among the runs that used the same benchmark code as the latest one.
+        const same = points
+          .filter((p) => p.value !== null && p.code === latest.code)
+          .map((p) => p.value)
+          .sort((a, b) => a - b);
+        const median = same[Math.floor((same.length - 1) / 2)];
+        const spread =
+          same.length > 1 && median > 0
+            ? `spread ${Math.round((100 * (same[same.length - 1] - same[0])) / median)}% of median over ${same.length} runs`
+            : "spread: needs 2 runs";
+
+        const node = el("section", { class: "card" });
+        node.append(el("h3", {}, benchmarkTitle(meta)));
+        node.append(
+          el(
+            "p",
+            { class: "sub" },
+            `${meta.type === "peakmemory" ? "Peak memory" : "Time"} · latest ${fmt(latest.value, scale)} · ${spread}`,
+          ),
+        );
+        const chart = el("div", { class: "chart" });
+        node.append(chart);
+        node.append(tableView(points, scale));
+        // drawn once the card is in the page, so the chart can use its real width
+        const draw = () =>
+          chart.replaceChildren(
+            drawChart(meta, points, scale, chart.clientWidth),
+          );
+        return { node, draw };
+      }
+
+      function drawChart(meta, points, scale, width) {
+        const W = Math.max(240, Math.round(width));
+        const H = 180;
+        const m = { top: 14, right: 64, bottom: 26, left: 52 };
+        const pw = W - m.left - m.right;
+        const ph = H - m.top - m.bottom;
+        const n = points.length;
+        const ticks = niceTicks(
+          Math.max(...points.map((p) => p.value ?? 0)) / scale.div,
+        );
+        const ymax = ticks.top;
+        const x = (i) => m.left + (n === 1 ? pw / 2 : (i * pw) / (n - 1));
+        const y = (v) => m.top + ph - (v / scale.div / ymax) * ph;
+
+        const svg = svgEl("svg", {
+          viewBox: `0 0 ${W} ${H}`,
+          role: "img",
+          tabindex: "0",
+          "aria-label": `${benchmarkTitle(meta)}: ${points.length} runs, latest ${fmt(
+            [...points].reverse().find((p) => p.value !== null).value,
+            scale,
+          )}. Use the left and right arrow keys to step through runs; the table below lists every value.`,
+        });
+
+        // Gridlines and y ticks
+        const nticks = Math.round(ymax / ticks.step);
+        for (let k = 0; k <= nticks; k++) {
+          const v = k * ticks.step;
+          const yy = m.top + ph - (k / nticks) * ph;
+          svg.append(
+            svgEl("line", {
+              x1: m.left,
+              x2: m.left + pw,
+              y1: yy,
+              y2: yy,
+              stroke: k === 0 ? "var(--axis)" : "var(--grid)",
+              "stroke-width": 1,
+            }),
+          );
+          svg.append(
+            svgEl(
+              "text",
+              { x: m.left - 8, y: yy + 4, "text-anchor": "end", class: "tick" },
+              k === 0
+                ? "0"
+                : `${+v.toPrecision(3)}${k === nticks ? ` ${scale.suffix}` : ""}`,
+            ),
+          );
+        }
+
+        // X ticks: as many run dates as fit
+        const every = Math.max(
+          1,
+          Math.ceil(n / Math.max(1, Math.floor(pw / 90))),
+        );
+        for (let i = n - 1; i >= 0; i -= every) {
+          svg.append(
+            svgEl(
+              "text",
+              {
+                x: x(i),
+                y: H - 6,
+                "text-anchor":
+                  n === 1
+                    ? "middle"
+                    : i === 0
+                      ? "start"
+                      : i === n - 1
+                        ? "end"
+                        : "middle",
+                class: "tick",
+              },
+              fmtDate(points[i].run.date),
+            ),
+          );
+        }
+
+        // Reference lines where the benchmark code changed
+        let prevCode = null;
+        for (const p of points) {
+          if (p.code === null || p.value === null) continue;
+          if (prevCode !== null && p.code !== prevCode) {
+            const xx = x(p.i) - (n > 1 ? pw / (n - 1) / 2 : 0);
+            svg.append(
+              svgEl("line", {
+                x1: xx,
+                x2: xx,
+                y1: m.top,
+                y2: m.top + ph,
+                stroke: "var(--text-secondary)",
+                "stroke-width": 1.5,
+                "stroke-dasharray": "6 4",
+              }),
+            );
+            svg.append(
+              svgEl(
+                "text",
+                { x: xx + 4, y: m.top + 10, class: "ref-label" },
+                "benchmark changed",
+              ),
+            );
+          }
+          prevCode = p.code;
+        }
+
+        // Line, with gaps for runs without a result
+        let d = "";
+        let pen = false;
+        let penCode = null;
+        for (const p of points) {
+          if (p.value === null) {
+            pen = false;
+            continue;
+          }
+          if (pen && p.code !== penCode) pen = false;
+          d += `${pen ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.value).toFixed(1)}`;
+          pen = true;
+          penCode = p.code;
+        }
+        svg.append(
+          svgEl("path", {
+            d,
+            fill: "none",
+            stroke: "var(--series-1)",
+            "stroke-width": 2,
+            "stroke-linejoin": "round",
+            "stroke-linecap": "round",
+          }),
+        );
+        for (const p of points) {
+          if (p.value === null) continue;
+          svg.append(
+            svgEl("circle", {
+              cx: x(p.i),
+              cy: y(p.value),
+              r: 4,
+              fill: "var(--series-1)",
+              stroke: "var(--surface-1)",
+              "stroke-width": 2,
+            }),
+          );
+        }
+
+        // Direct label on the latest value
+        const last = [...points].reverse().find((p) => p.value !== null);
+        svg.append(
+          svgEl(
+            "text",
+            { x: x(last.i) + 10, y: y(last.value) + 4, class: "end-label" },
+            fmt(last.value, scale),
+          ),
+        );
+
+        // Hover / keyboard layer: crosshair snaps to the nearest run
+        const cross = svgEl("line", {
+          y1: m.top,
+          y2: m.top + ph,
+          stroke: "var(--axis)",
+          "stroke-width": 1,
+          visibility: "hidden",
+        });
+        const focusDot = svgEl("circle", {
+          r: 5,
+          fill: "var(--series-1)",
+          stroke: "var(--surface-1)",
+          "stroke-width": 2,
+          visibility: "hidden",
+        });
+        svg.append(cross, focusDot);
+        const hit = svgEl("rect", {
+          x: m.left - 12,
+          y: 0,
+          width: pw + 24,
+          height: H,
+          fill: "transparent",
+        });
+        svg.append(hit);
+
+        const wrap = document.createDocumentFragment();
+        const tip = el("div", { class: "tooltip" });
+        tip.style.display = "none";
+        let current = -1;
+
+        function show(i) {
+          current = i;
+          const p = points[i];
+          cross.setAttribute("x1", x(i));
+          cross.setAttribute("x2", x(i));
+          cross.setAttribute("visibility", "visible");
+          if (p.value !== null) {
+            focusDot.setAttribute("cx", x(i));
+            focusDot.setAttribute("cy", y(p.value));
+            focusDot.setAttribute("visibility", "visible");
+          } else {
+            focusDot.setAttribute("visibility", "hidden");
+          }
+          const value = el("div", { class: "value" });
+          value.append(
+            el("span", { class: "key" }),
+            document.createTextNode(fmt(p.value, scale)),
+          );
+          tip.replaceChildren(
+            value,
+            el("div", { class: "meta" }, fmtDate(p.run.date)),
+            el(
+              "div",
+              { class: "meta" },
+              `Parcels ${p.run.parcels_sha.slice(0, 8)}`,
+            ),
+          );
+          tip.style.display = "block";
+          const box = svg.getBoundingClientRect();
+          const px = (x(i) / W) * box.width;
+          const tw = tip.offsetWidth;
+          tip.style.left = `${Math.min(Math.max(px - tw / 2, 0), box.width - tw)}px`;
+          tip.style.top = `${-tip.offsetHeight - 4}px`;
+        }
+        function hide() {
+          current = -1;
+          cross.setAttribute("visibility", "hidden");
+          focusDot.setAttribute("visibility", "hidden");
+          tip.style.display = "none";
+        }
+        hit.addEventListener("pointermove", (ev) => {
+          const box = svg.getBoundingClientRect();
+          const sx = ((ev.clientX - box.left) / box.width) * W;
+          const i = n === 1 ? 0 : Math.round(((sx - m.left) / pw) * (n - 1));
+          show(Math.min(n - 1, Math.max(0, i)));
+        });
+        hit.addEventListener("pointerleave", hide);
+        svg.addEventListener("focus", () => show(n - 1));
+        svg.addEventListener("blur", hide);
+        svg.addEventListener("keydown", (ev) => {
+          if (ev.key === "ArrowLeft") show(Math.max(0, current - 1));
+          else if (ev.key === "ArrowRight") show(Math.min(n - 1, current + 1));
+          else return;
+          ev.preventDefault();
+        });
+
+        wrap.append(svg, tip);
+        return wrap;
+      }
+
+      function tableView(points, scale) {
+        const details = el("details");
+        details.append(el("summary", {}, "Table"));
+        const table = el("table");
+        const head = el("tr");
+        head.append(
+          el("th", {}, "Run"),
+          el("th", {}, "Parcels commit"),
+          el("th", { class: "num" }, "Result"),
+        );
+        table.append(head);
+        for (const p of [...points].reverse()) {
+          const tr = el("tr");
+          const run = el("td");
+          run.append(el("a", { href: p.run.run_url }, fmtDate(p.run.date)));
+          const commit = el("td");
+          commit.append(
+            el(
+              "a",
+              { href: `${PARCELS_REPO_URL}/commit/${p.run.parcels_sha}` },
+              p.run.parcels_sha.slice(0, 8),
+            ),
+          );
+          tr.append(
+            run,
+            commit,
+            el("td", { class: "num" }, fmt(p.value, scale)),
+          );
+          table.append(tr);
+        }
+        details.append(table);
+        return details;
+      }
+
+      document.getElementById("limit").addEventListener("change", render);
+      let resizeTimer;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => history && render(), 150);
+      });
+
+      fetch("history.json", { cache: "no-store" })
+        .then((res) => {
+          if (!res.ok) throw new Error(`history.json: HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          history = data;
+          render();
+        })
+        .catch((err) => {
+          document.getElementById("status").textContent =
+            `Could not load results (${err.message}).`;
+        });
+    </script>
+  </body>
+</html>

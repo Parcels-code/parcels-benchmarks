@@ -41,6 +41,9 @@ jobs:
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 360 # the maximum for GitHub-hosted runners
+    outputs:
+      parcels_sha: ${{ steps.parcels.outputs.sha }}
+      has_results: ${{ steps.results.outputs.found }}
     steps:
       # The benchmark data needs ~31 GB, peaking at ~44 GB while the MOi zip is
       # extracted. The root disk is too small for that, but Azure-hosted runners
@@ -75,11 +78,13 @@ jobs:
       # Point the Parcels submodule at the code under test. This must happen
       # before setup-pixi, because pixi builds parcels from ./Parcels on install.
       - name: Check out Parcels under test
+        id: parcels
         run: |
           git -C Parcels fetch --no-tags --depth=1 "https://github.com/${PARCELS_REPO}.git" "${PARCELS_REF}"
           git -C Parcels checkout --detach FETCH_HEAD
           sha=$(git -C Parcels rev-parse HEAD)
           echo "PARCELS_SHA=${sha}" >> "$GITHUB_ENV"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "Benchmarking ${PARCELS_REPO}@${PARCELS_REF} (${sha})" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: prefix-dev/setup-pixi@v0.11.3
@@ -119,6 +124,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check for results
+        id: results
+        if: always()
+        run: |
+          if compgen -G "results/${ASV_MACHINE}/${PARCELS_SHA:0:8}-*.json" > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -127,3 +140,72 @@ jobs:
             results/${{ env.ASV_MACHINE }}/
             results/benchmarks.json
           if-no-files-found: warn
+
+  # Adds the results to history.json on the gh-pages branch, which also holds the
+  # dashboard (dashboard/index.html). This is a separate job so that the job that
+  # runs the benchmarks, and with it Parcels' code, never gets a token that can
+  # write to the repository. Only runs against Parcels main are published, so the
+  # dashboard tracks main; runs of other branches only keep their artifact.
+  publish:
+    name: Publish to the dashboard
+    needs: benchmark
+    if: >-
+      always()
+      && needs.benchmark.outputs.has_results == 'true'
+      && (inputs.parcels_repo || 'Parcels-code/Parcels') == 'Parcels-code/Parcels'
+      && (inputs.parcels_ref || 'main') == 'main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: asv-results-${{ env.ASV_MACHINE }}-${{ github.run_id }}
+          path: asv-results
+
+      # Retries on top of the latest gh-pages in case another run pushed first.
+      - name: Add the results to gh-pages
+        env:
+          PARCELS_SHA: ${{ needs.benchmark.outputs.parcels_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git worktree remove --force site 2> /dev/null || rm -rf site
+            git worktree prune
+            if git fetch --no-tags --depth=1 origin gh-pages; then
+              git worktree add --detach site FETCH_HEAD
+            else
+              echo "No gh-pages branch yet; starting one"
+              git worktree add --detach site
+              git -C site checkout --orphan new-gh-pages
+              git -C site rm -rfq .
+            fi
+            python3 scripts/publish-results.py \
+              --results-dir "asv-results/${ASV_MACHINE}" \
+              --benchmarks-json asv-results/benchmarks.json \
+              --benchmarks-dir benchmarks \
+              --history site/history.json \
+              --parcels-sha "$PARCELS_SHA" \
+              --parcels-repo "$PARCELS_REPO" \
+              --parcels-ref "$PARCELS_REF" \
+              --benchmarks-sha "$GITHUB_SHA" \
+              --run-id "$GITHUB_RUN_ID" \
+              --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            cp dashboard/index.html site/index.html
+            touch site/.nojekyll
+            git -C site add -A
+            if git -C site diff --cached --quiet; then
+              echo "Nothing new to publish"
+              exit 0
+            fi
+            git -C site commit -qm "Add benchmark results of run ${GITHUB_RUN_ID}"
+            if git -C site push origin HEAD:refs/heads/gh-pages; then
+              exit 0
+            fi
+            echo "Push failed (attempt ${attempt}); retrying on top of the latest gh-pages"
+            sleep $((attempt * 10))
+          done
+          exit 1
