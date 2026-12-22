@@ -7,12 +7,16 @@ runtime = np.timedelta64(2, "D")
 dt = np.timedelta64(15, "m")
 
 # The MOi files are global (4322 x 3059 points, 50 levels), which is far more than a
-# GitHub-hosted runner can handle within ASV's 30-minute timeout. The benchmarks use
-# only this region around where pset_execute_3d releases its particles
-# (lon -10..10, lat -30..-20), with a margin of 5 degrees for 2 days of advection,
-# and the top levels: the particles start at the surface and are advected in 2D.
-REGION_LON = (-15.0, 15.0)
-REGION_LAT = (-35.0, -15.0)
+# GitHub-hosted runner can handle within ASV's 30-minute timeout. pset_execute_3d
+# releases particles on a regular grid over most of the South Atlantic, and the
+# benchmarks read only the region around it, with a margin of 5 degrees for 2 days
+# of advection, and the top levels: the particles start at the surface and are
+# advected in 2D.
+RELEASE_LON = (-65.0, 15.0)
+RELEASE_LAT = (-55.0, 0.0)
+MARGIN = 5.0
+REGION_LON = (RELEASE_LON[0] - MARGIN, RELEASE_LON[1] + MARGIN)
+REGION_LAT = (RELEASE_LAT[0] - MARGIN, RELEASE_LAT[1] + MARGIN)
 NUM_LEVELS = 5
 
 
@@ -89,7 +93,7 @@ class MOICurvilinear:
 
     params = (
         [256],
-        [10000],
+        [90000],
     )
     param_names = [
         "chunk",
@@ -115,10 +119,15 @@ class MOICurvilinear:
         fieldset = fieldset.to_chunk_cached_arrays()
         pclass = parcels.Particle
 
-        lon = np.linspace(-10, 10, npart)
-        lat = np.linspace(-30, -20, npart)
+        # a square grid of npart particles (300 x 300)
+        n = round(np.sqrt(npart))
+        lon, lat = np.meshgrid(
+            np.linspace(*RELEASE_LON, n), np.linspace(*RELEASE_LAT, n)
+        )
 
-        pset = parcels.ParticleSet(fieldset=fieldset, pclass=pclass, x=lon, y=lat)
+        pset = parcels.ParticleSet(
+            fieldset=fieldset, pclass=pclass, x=lon.ravel(), y=lat.ravel()
+        )
 
         pset.execute(
             [parcels.kernels.AdvectionEE, _delete_error_particles],
