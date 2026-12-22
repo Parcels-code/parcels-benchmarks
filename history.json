@@ -1,0 +1,258 @@
+{
+ "runs": [
+  {
+   "run_id": "51018808822",
+   "run_url": "https://github.com/Parcels-code/parcels-benchmarks/actions/runs/51018808822",
+   "date": "2026-12-22T09:10:22+00:00",
+   "machine": "gha-ubuntu-24.04",
+   "parcels_repo": "Parcels-code/Parcels",
+   "parcels_ref": "main",
+   "parcels_sha": "e0ffea37edaaec0bfb65bd804dd31d53ef88a38a",
+   "benchmarks_sha": "ffa63565deab296550b38759c88077d8ec13ec0c",
+   "results": {
+    "fesom2.FESOM2.time_load_data(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 0.21603924099997585,
+     "code": "abeb043430da"
+    },
+    "fesom2.FESOM2.time_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 2.8073823104999747,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.time_load_data_3d(chunk=256, npart=10000)": {
+     "value": 90.91826637549997,
+     "code": "0e417f78f988"
+    },
+    "moi_curvilinear.MOICurvilinear.time_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 53.27718220699995,
+     "code": "0e417f78f988"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=as_file)": {
+     "value": 116.298385822,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=ds_load)": {
+     "value": 105.75407619299995,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming)": {
+     "value": 32.35440868599994,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial)": {
+     "value": 32.53353943399998,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_no_prefetch)": {
+     "value": 49.83071028400013,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial_no_prefetch)": {
+     "value": 48.822852284999954,
+     "code": "e81bcab67e7e"
+    },
+    "fesom2.FESOM2.peakmem_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 653778944,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 13476155392,
+     "code": "0e417f78f988"
+    }
+   }
+  },
+  {
+   "run_id": "51029080642",
+   "run_url": "https://github.com/Parcels-code/parcels-benchmarks/actions/runs/51029080642",
+   "date": "2026-12-22T10:02:46+00:00",
+   "machine": "gha-ubuntu-24.04",
+   "parcels_repo": "Parcels-code/Parcels",
+   "parcels_ref": "main",
+   "parcels_sha": "e9826188d27a93ddde99d3a39c234551467fc81d",
+   "benchmarks_sha": "493688d66321df9929955a54e82fa30e56aceb32",
+   "results": {
+    "fesom2.FESOM2.time_load_data(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 0.15014336949991502,
+     "code": "abeb043430da"
+    },
+    "fesom2.FESOM2.time_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 2.6417293705001157,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.time_load_data_3d(chunk=256, npart=10000)": {
+     "value": 78.32407294200004,
+     "code": "0e417f78f988"
+    },
+    "moi_curvilinear.MOICurvilinear.time_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 47.895858876499915,
+     "code": "0e417f78f988"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=as_file)": {
+     "value": 107.88925437600005,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=ds_load)": {
+     "value": 98.25977167999986,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming)": {
+     "value": 30.026479621999897,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial)": {
+     "value": 31.144940918000202,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_no_prefetch)": {
+     "value": 45.25375635799992,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial_no_prefetch)": {
+     "value": 102.55029065100007,
+     "code": "e81bcab67e7e"
+    },
+    "fesom2.FESOM2.peakmem_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 653168640,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 12210417664,
+     "code": "0e417f78f988"
+    }
+   }
+  },
+  {
+   "run_id": "51030107417",
+   "run_url": "https://github.com/Parcels-code/parcels-benchmarks/actions/runs/51030107417",
+   "date": "2026-12-22T10:07:52+00:00",
+   "machine": "gha-ubuntu-24.04",
+   "parcels_repo": "Parcels-code/Parcels",
+   "parcels_ref": "main",
+   "parcels_sha": "c864e48b2ed319822d0354eb5ee5be714ff64d5f",
+   "benchmarks_sha": "a1ecd55ceb188b396ef48f9f095ef88fba06c0a9",
+   "results": {
+    "fesom2.FESOM2.time_load_data(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 0.22334849049997274,
+     "code": "abeb043430da"
+    },
+    "fesom2.FESOM2.time_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 2.7292831225000214,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.time_load_data_3d(chunk=256, npart=10000)": {
+     "value": 1.8766236729999264,
+     "code": "4f6b4c999813"
+    },
+    "moi_curvilinear.MOICurvilinear.time_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 4.266533108999965,
+     "code": "4f6b4c999813"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=as_file)": {
+     "value": 94.51243918800003,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=ds_load)": {
+     "value": 74.19774604999998,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming)": {
+     "value": 22.203229848999968,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial)": {
+     "value": 21.59404594399996,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_no_prefetch)": {
+     "value": 32.411430474999975,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial_no_prefetch)": {
+     "value": 31.475377122000054,
+     "code": "e81bcab67e7e"
+    },
+    "fesom2.FESOM2.peakmem_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 653451264,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d(chunk=256, npart=10000)": {
+     "value": 639315968,
+     "code": "4f6b4c999813"
+    }
+   }
+  }
+ ],
+ "benchmarks": {
+  "fesom2.FESOM2.time_load_data(npart=10000, integrator=AdvectionRK2_3D)": {
+   "name": "fesom2.FESOM2.time_load_data",
+   "params": "npart=10000, integrator=AdvectionRK2_3D",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "fesom2.FESOM2.time_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+   "name": "fesom2.FESOM2.time_pset_execute",
+   "params": "npart=10000, integrator=AdvectionRK2_3D",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "moi_curvilinear.MOICurvilinear.time_load_data_3d(chunk=256, npart=10000)": {
+   "name": "moi_curvilinear.MOICurvilinear.time_load_data_3d",
+   "params": "chunk=256, npart=10000",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "moi_curvilinear.MOICurvilinear.time_pset_execute_3d(chunk=256, npart=10000)": {
+   "name": "moi_curvilinear.MOICurvilinear.time_pset_execute_3d",
+   "params": "chunk=256, npart=10000",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=as_file)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=as_file",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=ds_load)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=ds_load",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=streaming)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=streaming",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=streaming_serial",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_no_prefetch)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=streaming_no_prefetch",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial_no_prefetch)": {
+   "name": "copernicusstreaming.CopernicusMarine.time_run",
+   "params": "mode=streaming_serial_no_prefetch",
+   "unit": "seconds",
+   "type": "time"
+  },
+  "fesom2.FESOM2.peakmem_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+   "name": "fesom2.FESOM2.peakmem_pset_execute",
+   "params": "npart=10000, integrator=AdvectionRK2_3D",
+   "unit": "bytes",
+   "type": "peakmemory"
+  },
+  "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d(chunk=256, npart=10000)": {
+   "name": "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d",
+   "params": "chunk=256, npart=10000",
+   "unit": "bytes",
+   "type": "peakmemory"
+  }
+ }
+}
