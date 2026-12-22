@@ -41,29 +41,43 @@ def _subset(ds, region):
     return ds.isel({**region, **levels}, missing_dims="ignore")
 
 
+def _open(entry, chunks):
+    """Open a catalog entry with these dask chunks.
+
+    Calling the entry with `chunks=...` does not override the `chunks: {}` in the
+    catalog, which gives one dask chunk per file: a whole global day of all 50
+    levels, so reading any part of it means reading all of it. Copying the reader
+    with new arguments does override it.
+    """
+    return entry.reader(chunks=chunks).read()
+
+
 def _load_ds(chunk):
     """Helper function to load xarray dataset from catalog with or without chunking"""
     cat = Catalogs.CAT_BENCHMARKS
-    chunks = {"time_counter": 1, "depth": 2, "y": chunk, "x": chunk} if chunk else None
+    # U and V files have vertical dimension deptht, W files depthw
+    chunks = (
+        {"time_counter": 1, "deptht": 2, "depthw": 2, "y": chunk, "x": chunk}
+        if chunk
+        else {}
+    )
 
-    ds_mesh = cat.moi_mesh(chunks=None).read()[["glamf", "gphif"]].isel(t=0)
+    ds_mesh = _open(cat.moi_mesh, None)[["glamf", "gphif"]].isel(t=0)
     region = _region_indexers(ds_mesh)
     ds_mesh = _subset(ds_mesh, region)
 
     ds_u = _subset(
-        cat.moi_u(chunks=chunks).to_dask()[["vozocrtx"]].rename_vars({"vozocrtx": "U"}),
-        region,
+        _open(cat.moi_u, chunks)[["vozocrtx"]].rename_vars({"vozocrtx": "U"}), region
     )
     ds_v = _subset(
-        cat.moi_v(chunks=chunks).to_dask()[["vomecrty"]].rename_vars({"vomecrty": "V"}),
-        region,
+        _open(cat.moi_v, chunks)[["vomecrty"]].rename_vars({"vomecrty": "V"}), region
     )
 
-    # undo the .to_dask float32 -> float64 conversion
+    # undo the float32 -> float64 conversion when the data is decoded
     ds_u["U"] = ds_u["U"].astype("float32")
     ds_v["V"] = ds_v["V"].astype("float32")
 
-    da_depth = _subset(cat.moi_w(chunks=chunks).to_dask()["depthw"], region)
+    da_depth = _subset(_open(cat.moi_w, chunks)["depthw"], region)
     ds_mesh["depthw"] = da_depth
     ds = parcels.convert.nemo_to_sgrid(fields=dict(U=ds_u, V=ds_v), coords=ds_mesh)
 
