@@ -6,6 +6,15 @@ from .catalogs import Catalogs
 runtime = np.timedelta64(2, "D")
 dt = np.timedelta64(15, "m")
 
+# The MOi files are global (4322 x 3059 points, 50 levels), which is far more than a
+# GitHub-hosted runner can handle within ASV's 30-minute timeout. The benchmarks use
+# only this region around where pset_execute_3d releases its particles
+# (lon -10..10, lat -30..-20), with a margin of 5 degrees for 2 days of advection,
+# and the top levels: the particles start at the surface and are advected in 2D.
+REGION_LON = (-15.0, 15.0)
+REGION_LAT = (-35.0, -15.0)
+NUM_LEVELS = 5
+
 
 def _delete_error_particles(particles, fieldset):
     """Delete any particle that errors out (e.g. runs aground or off the grid)"""
@@ -13,24 +22,48 @@ def _delete_error_particles(particles, fieldset):
     particles[any_error].state = parcels.StatusCode.Delete
 
 
+def _region_indexers(ds_mesh):
+    """Index ranges of the y and x dimensions that cover REGION_LON x REGION_LAT"""
+    lon, lat = ds_mesh["glamf"].values, ds_mesh["gphif"].values
+    inside = (
+        (lon >= REGION_LON[0])
+        & (lon <= REGION_LON[1])
+        & (lat >= REGION_LAT[0])
+        & (lat <= REGION_LAT[1])
+    )
+    ys, xs = np.nonzero(inside)
+    return {"y": slice(ys.min(), ys.max() + 1), "x": slice(xs.min(), xs.max() + 1)}
+
+
+def _subset(ds, region):
+    """Restrict a MOi dataset to the region and to the top NUM_LEVELS levels"""
+    levels = {dim: slice(0, NUM_LEVELS) for dim in ds.dims if dim.startswith("depth")}
+    return ds.isel({**region, **levels}, missing_dims="ignore")
+
+
 def _load_ds(chunk):
     """Helper function to load xarray dataset from catalog with or without chunking"""
     cat = Catalogs.CAT_BENCHMARKS
     chunks = {"time_counter": 1, "depth": 2, "y": chunk, "x": chunk} if chunk else None
 
-    ds_u = (
-        cat.moi_u(chunks=chunks).to_dask()[["vozocrtx"]].rename_vars({"vozocrtx": "U"})
+    ds_mesh = cat.moi_mesh(chunks=None).read()[["glamf", "gphif"]].isel(t=0)
+    region = _region_indexers(ds_mesh)
+    ds_mesh = _subset(ds_mesh, region)
+
+    ds_u = _subset(
+        cat.moi_u(chunks=chunks).to_dask()[["vozocrtx"]].rename_vars({"vozocrtx": "U"}),
+        region,
     )
-    ds_v = (
-        cat.moi_v(chunks=chunks).to_dask()[["vomecrty"]].rename_vars({"vomecrty": "V"})
+    ds_v = _subset(
+        cat.moi_v(chunks=chunks).to_dask()[["vomecrty"]].rename_vars({"vomecrty": "V"}),
+        region,
     )
 
     # undo the .to_dask float32 -> float64 conversion
     ds_u["U"] = ds_u["U"].astype("float32")
     ds_v["V"] = ds_v["V"].astype("float32")
 
-    da_depth = cat.moi_w(chunks=chunks).to_dask()["depthw"]
-    ds_mesh = cat.moi_mesh(chunks=None).read()[["glamf", "gphif"]].isel(t=0)
+    da_depth = _subset(cat.moi_w(chunks=chunks).to_dask()["depthw"], region)
     ds_mesh["depthw"] = da_depth
     ds = parcels.convert.nemo_to_sgrid(fields=dict(U=ds_u, V=ds_v), coords=ds_mesh)
 
@@ -48,15 +81,6 @@ class MOICurvilinear:
         "chunk",
         "npart",
     ]
-
-    # pset_execute_3d ran for over 30 minutes (ASV's default timeout) on a GitHub
-    # runner. Allow 2 hours, and run each benchmark once, so that a full run still
-    # fits within the 6-hour limit of a GitHub-hosted job.
-    timeout = 7200
-    number = 1
-    repeat = 1
-    rounds = 1
-    warmup_time = 0
 
     def time_load_data_3d(self, chunk, npart):
         """Benchmark that times loading the 'U' and 'V' data arrays only for 3-D"""
