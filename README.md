@@ -36,6 +36,10 @@ To view the benchmark data
 - `pixi run asv publish`
 - `pixi run asv preview`
 
+## Automated runs and dashboard
+
+The [Benchmarks workflow](.github/workflows/benchmarks.yml) runs the whole suite against Parcels `main` every week on a GitHub-hosted runner. Each run's results are added to `history.json` on the `gh-pages` branch, and the dashboard at https://parcels-code.github.io/parcels-benchmarks/ plots the most recent runs (its source is [`dashboard/index.html`](dashboard/index.html)). The workflow can also be started by hand against another Parcels repository or branch; those results are kept as a workflow artifact only, so the dashboard keeps tracking `main`.
+
 ## Contributing benchmark runs
 
 We value seeing how Parcels benchmarks perform on a variety of systems. When you run the benchmarks, this adds data to the `results/` subdirectory in this repository. After running the benchmarks, you can commit the changes made to the `results/` subdirectory and open a pull request to contribute your benchmark results.
