@@ -479,6 +479,66 @@
      "code": "c317f2a3b520"
     }
    }
+  },
+  {
+   "run_id": "51213969202",
+   "run_url": "https://github.com/Parcels-code/parcels-benchmarks/actions/runs/51213969202",
+   "date": "2026-12-23T01:21:17+00:00",
+   "machine": "gha-ubuntu-24.04",
+   "parcels_repo": "Parcels-code/Parcels",
+   "parcels_ref": "main",
+   "parcels_sha": "c864e48b2ed319822d0354eb5ee5be714ff64d5f",
+   "benchmarks_sha": "274fc6696d5eab5d44453bcd605244caa7cf4b2b",
+   "results": {
+    "fesom2.FESOM2.time_load_data(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 0.13731129299992517,
+     "code": "abeb043430da"
+    },
+    "fesom2.FESOM2.time_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 1.6913886385000296,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.time_load_data_3d(chunk=256, npart=90000)": {
+     "value": 1.5059072349999951,
+     "code": "c317f2a3b520"
+    },
+    "moi_curvilinear.MOICurvilinear.time_pset_execute_3d(chunk=256, npart=90000)": {
+     "value": 27.412497378500007,
+     "code": "c317f2a3b520"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=as_file)": {
+     "value": 99.66282379199993,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=ds_load)": {
+     "value": 83.56306722,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming)": {
+     "value": 25.340364037999848,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial)": {
+     "value": 22.65701530399997,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_no_prefetch)": {
+     "value": 34.512937818999944,
+     "code": "e81bcab67e7e"
+    },
+    "copernicusstreaming.CopernicusMarine.time_run(mode=streaming_serial_no_prefetch)": {
+     "value": 36.92064236800002,
+     "code": "e81bcab67e7e"
+    },
+    "fesom2.FESOM2.peakmem_pset_execute(npart=10000, integrator=AdvectionRK2_3D)": {
+     "value": 653258752,
+     "code": "abeb043430da"
+    },
+    "moi_curvilinear.MOICurvilinear.peakmem_pset_execute_3d(chunk=256, npart=90000)": {
+     "value": 1168515072,
+     "code": "c317f2a3b520"
+    }
+   }
   }
  ],
  "benchmarks": {
